@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Rounding Quiz Game</title>
+<style>
+  body { font-family: "Poppins", sans-serif; text-align: center; background: linear-gradient(135deg, #c8e6c9, #e8f5e9); margin:0; height:100vh; display:flex; justify-content:center; align-items:center; }
+  .container { background:white; border-radius:20px; box-shadow:0 6px 15px rgba(0,0,0,0.2); padding:30px; width:520px; }
+  h1 { color:#2e7d32; margin-bottom:10px; }
+  .tabs { display:flex; justify-content:center; margin-bottom:15px; flex-wrap:wrap; }
+  .tab { padding:8px 14px; margin:4px; border-radius:10px; cursor:pointer; border:2px solid #2e7d32; color:#2e7d32; font-weight:bold; }
+  .tab.active { background:#2e7d32; color:white; }
+  #timer { font-size:18px; font-weight:bold; color:#c62828; margin-bottom:10px; }
+  #question { font-size:20px; margin-bottom:15px; }
+  input { font-size:18px; padding:10px; border-radius:8px; border:2px solid #2e7d32; width:180px; text-align:center; }
+  button { background:#2e7d32; color:white; border:none; border-radius:8px; padding:10px 20px; font-size:16px; margin-top:10px; cursor:pointer; }
+  #restart { display:none; background:#ef6c00; }
+  #hint { color:#1565c0; font-size:16px; margin-top:5px; }
+  #message { font-size:18px; margin-top:10px; font-weight:bold; }
+  #scoreboard { font-size:18px; margin-top:10px; color:#2e7d32; }
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>Rounding Quiz</h1>
+
+<div class="tabs">
+  <div class="tab active" id="normalTab">Normal</div>
+  <div class="tab" id="hintTab">Hint</div>
+  <div class="tab" id="restartTab">Restart</div>
+</div>
+
+<div id="timer">⏳ Time: 0s</div>
+<div id="question"></div>
+<input type="text" id="answer" placeholder="Your answer">
+<button id="submit">Submit</button>
+<button id="restart">Restart</button>
+
+<div id="hint"></div>
+<div id="message"></div>
+<div id="scoreboard"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<audio id="clapSound" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_3b1f4d033d.mp3?filename=clapping-44774.mp3"></audio>
+
+<script>
+const questionEl = document.getElementById("question");
+const answerEl = document.getElementById("answer");
+const messageEl = document.getElementById("message");
+const scoreboardEl = document.getElementById("scoreboard");
+const submitBtn = document.getElementById("submit");
+const restartBtn = document.getElementById("restart");
+const hintEl = document.getElementById("hint");
+const timerEl = document.getElementById("timer");
+const clapSound = document.getElementById("clapSound");
+
+let currentQuestion=0, score=0, correctAnswer=0, hintText="", timer=0, timerInterval;
+let mode="normal", hintMode=false;
+const totalQuestions=30;
+
+// Random helper
+function rand(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function randDecimal(min,max,decimals=2){return parseFloat((Math.random()*(max-min)+min).toFixed(decimals));}
+function startTimer(){clearInterval(timerInterval); timerInterval=setInterval(()=>{timer++; timerEl.textContent=`⏳ Time: ${timer}s`;},1000);}
+
+// Generate rounding question
+function generateNormalQuestion(){
+  const type=rand(1,7); // expanded to include decimals rounding specifically
+  let num;
+  switch(type){
+    case 1:
+      num=rand(11,999);
+      questionEl.textContent=`Round ${num} to the nearest 10.`;
+      correctAnswer=Math.round(num/10)*10;
+      hintText="Look at the units digit. 5 or more → round up; else → round down.";
+      break;
+    case 2:
+      num=rand(101,9999);
+      questionEl.textContent=`Round ${num} to the nearest 100.`;
+      correctAnswer=Math.round(num/100)*100;
+      hintText="Look at the tens digit. 5 or more → round up; else → round down.";
+      break;
+    case 3:
+      num=rand(1001,99999);
+      questionEl.textContent=`Round ${num} to the nearest 1000.`;
+      correctAnswer=Math.round(num/1000)*1000;
+      hintText="Look at the hundreds digit. 5 or more → round up; else → round down.";
+      break;
+    case 4:
+      num=randDecimal(0,100,1);
+      questionEl.textContent=`Round ${num} to 1 decimal place.`;
+      correctAnswer=parseFloat(num.toFixed(1));
+      hintText="Look at the second decimal. 5 or more → round up; else → round down.";
+      break;
+    case 5:
+      num=randDecimal(0,100,2);
+      questionEl.textContent=`Round ${num} to 2 decimal places.`;
+      correctAnswer=parseFloat(num.toFixed(2));
+      hintText="Look at the third decimal. 5 or more → round up; else → round down.";
+      break;
+    case 6:
+      num=randDecimal(0,10,2);
+      questionEl.textContent=`Round ${num} to the nearest whole number.`;
+      correctAnswer=Math.round(num);
+      hintText="Look at the first decimal. 0.5 or more → round up; else → round down.";
+      break;
+    case 7:
+      num=randDecimal(0,10,3);
+      questionEl.textContent=`Round ${num} to 1 decimal place.`;
+      correctAnswer=parseFloat(num.toFixed(1));
+      hintText="Look at the second decimal. 5 or more → round up; else → round down.";
+      break;
+  }
+  if(hintMode) hintEl.textContent=hintText;
+}
+
+function generateQuestion(){
+  hintEl.textContent=""; answerEl.value=""; messageEl.textContent=""; scoreboardEl.textContent=`Score: ${score}/${totalQuestions}`;
+  generateNormalQuestion();
+}
+
+function resetQuiz(){
+  score=0; currentQuestion=0; timer=0;
+  submitBtn.style.display="inline-block"; restartBtn.style.display="none";
+  startTimer(); generateQuestion();
+}
+
+function checkAnswer(){
+  let userAns = parseFloat(answerEl.value);
+  if(isNaN(userAns)){ 
+    messageEl.textContent="⚠️ Enter a valid number."; 
+    messageEl.style.color="red"; 
+    return;
+  }
+
+  if(Math.abs(userAns-correctAnswer)<0.01){ 
+    score++; 
+    messageEl.textContent="🎉 Correct!"; 
+    messageEl.style.color="green"; 
+    clapSound.play(); 
+    confetti({particleCount:80,spread:90});
+  } else { 
+    messageEl.textContent=`❌ Incorrect. Correct: ${correctAnswer}`; 
+    messageEl.style.color="red"; 
+  }
+
+  currentQuestion++; 
+  if(currentQuestion<totalQuestions) setTimeout(generateQuestion,1000); 
+  else endGame();
+}
+
+function endGame(){
+  clearInterval(timerInterval);
+  questionEl.textContent="🏁 Quiz Complete!";
+  messageEl.textContent=`Final Score: ${score}/${totalQuestions}`;
+  submitBtn.style.display="none"; restartBtn.style.display="inline-block";
+}
+
+// BUTTON EVENTS
+submitBtn.addEventListener("click",checkAnswer);
+restartBtn.addEventListener("click",resetQuiz);
+
+// ENTER KEY
+answerEl.addEventListener("keydown", e => {if(e.key==="Enter") checkAnswer();});
+
+// TAB EVENTS
+function setMode(newMode, tabId){
+  mode=newMode; 
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active")); 
+  document.getElementById(tabId).classList.add("active"); 
+  hintMode=(tabId==="hintTab"); 
+  generateQuestion();
+}
+
+// Normal and Hint tabs
+document.getElementById("normalTab").onclick = ()=>setMode("normal","normalTab");
+document.getElementById("hintTab").onclick = ()=>setMode(mode,"hintTab");
+document.getElementById("restartTab").onclick  = ()=>{ resetQuiz(); };
+
+// START QUIZ
+startTimer(); generateQuestion();
+</script>
+</body>
+</html>
